@@ -9,8 +9,19 @@ import type { ReactNode } from 'react'
  * to this site navigate client-side (next/link), so the chat stays open while
  * the page changes behind it; anything else opens in a new tab.
  */
-const TOKEN =
-  /\*\*([^*]+)\*\*|\[([^\]]+)\]\(((?:https?:\/\/|\/)[^\s)]*)\)|(https?:\/\/[^\s<>()]+[^\s<>().,;:!?'"*])/g
+/** Top-level site sections; a bare "/events/dj-night" in an answer becomes a link. */
+const SITE_PATH =
+  '\\/(?:events|about|magazine|alumni|update-record|contact-us|organising-committee)(?:\\/[a-z0-9-]+)*'
+
+const TOKEN = new RegExp(
+  [
+    /\*\*([^*]+)\*\*/.source, // **bold**
+    /\[([^\]]+)\]\(((?:https?:\/\/|\/)[^\s)]*)\)/.source, // [text](url)
+    /(https?:\/\/[^\s<>()]+[^\s<>().,;:!?'"*])/.source, // bare URL
+    `(?<![\\w/.])(${SITE_PATH})(?![\\w/-])`, // bare site path
+  ].join('|'),
+  'g',
+)
 
 const SITE_HOSTS = new Set(['illumine-ju-it.in', 'www.illumine-ju-it.in'])
 
@@ -38,12 +49,12 @@ export function renderAnswer(text: string): ReactNode[] {
   for (const match of text.matchAll(TOKEN)) {
     const index = match.index ?? 0
     if (index > last) out.push(text.slice(last, index))
-    const [, bold, linkText, linkHref, bareUrl] = match
+    const [, bold, linkText, linkHref, bareUrl, barePath] = match
     if (bold) {
       out.push(<strong key={key++}>{bold}</strong>)
     } else {
-      const href = linkHref ?? bareUrl
-      const label = linkText ?? bareUrl
+      const href = linkHref ?? bareUrl ?? barePath
+      const label = linkText ?? bareUrl ?? barePath
       const className = 'text-[#BEF3DF] underline underline-offset-2 hover:text-white'
       out.push(
         isInternal(href) ? (

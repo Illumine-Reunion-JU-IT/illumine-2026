@@ -14,6 +14,7 @@ import {
   type Session,
   type Store,
 } from './chatStore'
+import { Mascot, type Mood } from './mascot/Mascot'
 import { renderAnswer } from './renderAnswer'
 import { type ResizeDir, usePanelLayout } from './usePanelLayout'
 
@@ -22,9 +23,9 @@ const cn = (...classes: Array<string | false | null | undefined>) =>
   classes.filter(Boolean).join(' ')
 
 const SUGGESTIONS = [
-  'How do I register?',
-  'What happens on each day?',
-  'Is there a registration fee?',
+  'When is the reunion?',
+  "What's on the schedule?",
+  'Where is the venue?',
   'Who can I contact?',
 ]
 
@@ -37,6 +38,10 @@ export function ChatWidget() {
   const [input, setInput] = useState('')
   const [pending, setPending] = useState(false)
   const [sidebarOpen, setSidebarOpen] = useState(false)
+  const [celebrating, setCelebrating] = useState(false)
+  const [greeting, setGreeting] = useState(true)
+  const [launcherHover, setLauncherHover] = useState(false)
+  const celebrateTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const abortRef = useRef<AbortController | null>(null)
   const listRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLTextAreaElement>(null)
@@ -51,6 +56,22 @@ export function ChatWidget() {
   const sessions = useMemo(() => sortSessions(store.sessions), [store.sessions])
   const active = store.sessions.find((s) => s.id === store.activeId) ?? null
   const messages = useMemo(() => active?.messages ?? [], [active])
+
+  // Wink and wave on page load, and again each time the chat is opened.
+  const greetTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const greet = useCallback(() => {
+    setGreeting(true)
+    clearTimeout(greetTimer.current)
+    greetTimer.current = setTimeout(() => setGreeting(false), 3000)
+  }, [])
+
+  useEffect(() => {
+    greetTimer.current = setTimeout(() => setGreeting(false), 3500)
+    return () => {
+      clearTimeout(greetTimer.current)
+      clearTimeout(celebrateTimer.current)
+    }
+  }, [])
 
   // --- Persistence --------------------------------------------------------
 
@@ -209,11 +230,18 @@ export function ChatWidget() {
 
       const reader = res.body.getReader()
       const decoder = new TextDecoder()
+      let answered = false
       for (;;) {
         const { done, value } = await reader.read()
         if (done) break
         const chunk = decoder.decode(value, { stream: true })
+        if (chunk.trim()) answered = true
         if (chunk) setLast((m) => ({ ...m, content: m.content + chunk }))
+      }
+      if (answered) {
+        setCelebrating(true)
+        clearTimeout(celebrateTimer.current)
+        celebrateTimer.current = setTimeout(() => setCelebrating(false), 2400)
       }
 
       setLast((m) =>
@@ -256,6 +284,16 @@ export function ChatWidget() {
 
   // --- Render -------------------------------------------------------------
 
+  const lastMessage = messages[messages.length - 1]
+  const mood: Mood = pending
+    ? 'thinking'
+    : lastMessage?.error
+      ? 'sad'
+      : celebrating
+        ? 'happy'
+        : 'idle'
+  const launcherMood: Mood = launcherHover ? 'star' : greeting ? 'wink' : 'idle'
+
   const { rect } = layout
   const panelStyle = rect
     ? { left: rect.x, top: rect.y, width: rect.w, height: rect.h }
@@ -267,17 +305,30 @@ export function ChatWidget() {
         <button
           ref={launcherRef}
           type="button"
-          onClick={() => (open ? close() : setOpen(true))}
+          onClick={() => {
+            if (open) return close()
+            setOpen(true)
+            greet()
+          }}
+          onPointerEnter={() => setLauncherHover(true)}
+          onPointerLeave={() => setLauncherHover(false)}
+          onFocus={() => setLauncherHover(true)}
+          onBlur={() => setLauncherHover(false)}
           aria-expanded={open}
           aria-controls={panelId}
-          className={cn(
-            '[clip-path:polygon(12px_0,100%_0,100%_calc(100%-12px),calc(100%-12px)_100%,0_100%,0_12px)]',
-            'fixed right-4 bottom-4 z-[120] inline-flex items-center gap-2 bg-[#6265fe] px-5 py-3 text-xs font-medium tracking-[0.18em] text-white uppercase',
-            'shadow-[0_0_24px_rgba(123,97,255,0.45)] transition-colors duration-200 hover:bg-[#7B61FF] sm:right-6 sm:bottom-6',
-          )}
+          className="group fixed right-4 bottom-4 z-[120] flex flex-col items-center sm:right-6 sm:bottom-6"
         >
-          {open ? <CloseIcon /> : <ChatIcon />}
-          <span>{open ? 'Close' : 'Ask Illumine'}</span>
+          {!open && <Mascot mood={launcherMood} size={88} className="-mb-3 pointer-events-none" />}
+          <span
+            className={cn(
+              '[clip-path:polygon(12px_0,100%_0,100%_calc(100%-12px),calc(100%-12px)_100%,0_100%,0_12px)]',
+              'inline-flex items-center gap-2 bg-[#6265fe] px-5 py-3 text-xs font-medium tracking-[0.18em] text-white uppercase',
+              'shadow-[0_0_24px_rgba(123,97,255,0.45)] transition-colors duration-200 group-hover:bg-[#7B61FF]',
+            )}
+          >
+            {open && <CloseIcon />}
+            <span>{open ? 'Close' : 'Ask Illumine'}</span>
+          </span>
         </button>
       )}
 
@@ -329,8 +380,9 @@ export function ChatWidget() {
               <HistoryIcon />
             </IconButton>
 
+            {messages.length > 0 && <Mascot mood={mood} size={40} className="shrink-0" />}
             <div className="min-w-0 flex-1 px-1">
-              <p className="font-mechsuit truncate text-sm tracking-[0.18em] text-[#BEF3DF] uppercase">
+              <p className="font-mechsuit truncate text-sm tracking-[0.1em] text-[#BEF3DF] uppercase">
                 Ask Illumine
               </p>
               <p className="truncate font-mono text-[11px] text-white/50">
@@ -380,9 +432,12 @@ export function ChatWidget() {
                 <div className={cn('space-y-3', fullscreen && 'mx-auto max-w-3xl')}>
                   {messages.length === 0 ? (
                     <div className="space-y-3">
+                      <div className="flex justify-center">
+                        <Mascot mood={greeting ? 'wink' : 'idle'} size={136} />
+                      </div>
                       <p className="text-white/75">
-                        Hi! I can answer questions about the Illumine 2026 reunion: schedule,
-                        registration and who to contact.
+                        Hi! I can answer questions about the Illumine 2026 reunion: the
+                        schedule, the venue, the committee and who to contact.
                       </p>
                       <div className="flex flex-wrap gap-2">
                         {SUGGESTIONS.map((s) => (
@@ -496,8 +551,8 @@ export function ChatWidget() {
                     )}
                   </div>
                   <p className="mt-2 font-mono text-[10px] leading-snug text-white/35">
-                    AI answers from the reunion notes. Confirm dates, fees and policies with the
-                    organising committee.
+                    AI answers from the reunion website and notes. Confirm dates, fees and policies
+                    with the organising committee.
                   </p>
                 </div>
               </form>
@@ -617,14 +672,6 @@ function Svg({ children }: { children: React.ReactNode }) {
     >
       {children}
     </svg>
-  )
-}
-
-function ChatIcon() {
-  return (
-    <Svg>
-      <path d="M4 5h16v11H9l-5 4V5Z" />
-    </Svg>
   )
 }
 
