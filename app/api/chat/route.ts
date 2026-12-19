@@ -1,5 +1,5 @@
 import { AllModelsBusy, answer } from '@/lib/chatbot/orchestrator'
-import { getKnowledgeContext } from '@/lib/chatbot/knowledge'
+import { getKnowledge } from '@/lib/chatbot/knowledge'
 import { buildSystemPrompt } from '@/lib/chatbot/prompt'
 import { checkRateLimit, clientKey } from '@/lib/chatbot/rate-limit'
 
@@ -74,7 +74,7 @@ export async function POST(request: Request) {
   }
 
   try {
-    const knowledge = await getKnowledgeContext()
+    const knowledge = await getKnowledge()
     const { stream, model } = await answer(
       [
         { role: 'system', content: buildSystemPrompt(knowledge) },

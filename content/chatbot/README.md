@@ -1,15 +1,20 @@
 # Chatbot knowledge base
 
 The "Ask Illumine" assistant (`components/chat/ChatWidget.tsx` → `app/api/chat/route.ts`) answers
-**only** from the markdown files in this folder. If something isn't written here, the bot says it
-doesn't know and points people to the organising committee. So adding a fact here is how you teach
-it.
+**only** from two sources. If something isn't in either, the bot says it doesn't know and points
+people to the organisers.
+
+1. **Website data** (authoritative): built automatically from `data/*.ts` (events, committee,
+   venue and contact, history, magazines, goodwill messages) by `lib/chatbot/siteKnowledge.ts`.
+   Edit the site's data and the bot follows on the next deploy, so it never contradicts the pages.
+2. **Notes**: the markdown files in this folder, for things the site doesn't cover (registration
+   details, FAQs, policies). If a note disagrees with the website data, the website data wins.
 
 ## How it works
 
-- Every `*.md` file here (except this README) is sent to the model with every question. There's no
-  search step: the whole set is small enough to send in full. Once it grows past ~15–20 files,
-  add a search step to `lib/chatbot/knowledge.ts`.
+- Both sources are sent in full with every question (no search step). Groq's free plan counts
+  every prompt token against 8,000 tokens/minute per model, so keep notes short: the prompt is
+  about 2K tokens today, which allows roughly 3–4 questions a minute per model.
 - Two models answer: `openai/gpt-oss-120b` first, with `openai/gpt-oss-20b` taking over whenever the first
   is rate-limited or failing (`lib/chatbot/orchestrator.ts`). Needs `GROQ_API_KEY` in `.env.local` and in the Netlify dashboard.
 - The grounding rules are in `lib/chatbot/prompt.ts`.

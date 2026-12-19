@@ -142,12 +142,18 @@ export async function openStream(
 }
 
 /**
- * gpt-oss likes typographic hyphens (U+2010/U+2011), even inside domains:
- * "illumine‑ju‑it.in" looks right but breaks when copied or linkified.
- * Plain ASCII hyphens are always safe in a chat bubble.
+ * gpt-oss likes typographic characters that look right but misbehave:
+ *  - hyphens U+2010/U+2011, even inside domains ("illumine‑ju‑it.in"),
+ *    which break when copied or linkified;
+ *  - no-break spaces U+00A0/U+202F/U+2007 between words ("Bhaskar Sardar"),
+ *    which break search, matching and copy-paste.
+ * Plain ASCII equivalents are always safe in a chat bubble.
  */
-function normalize(text: string) {
-  return text.replace(/[\u2010\u2011]/g, '-').replace(/\u00ad/g, '')
+export function normalize(text: string) {
+  return text
+    .replace(/[\u2010\u2011]/g, '-')
+    .replace(/[\u00a0\u2007\u202f]/g, ' ')
+    .replace(/\u00ad/g, '')
 }
 
 /** OpenAI-style SSE (`data: {...}` lines, `data: [DONE]`) → plain answer text. */

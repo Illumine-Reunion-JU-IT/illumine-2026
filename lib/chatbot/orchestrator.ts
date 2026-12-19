@@ -2,7 +2,6 @@ import 'server-only'
 import {
   type ChatMessage,
   GroqError,
-  MAX_COMPLETION_TOKENS,
   openStream,
   type RateLimitSnapshot,
 } from './groq'
@@ -66,6 +65,9 @@ function learn(model: string, limits: RateLimitSnapshot, nextCost: number) {
   }
 }
 
+/** Typical reasoning + answer for this bot; used only to predict limits. */
+const EXPECTED_COMPLETION_TOKENS = 250
+
 export class AllModelsBusy extends Error {
   constructor(readonly retryAfterSeconds: number) {
     super('All models are rate-limited')
@@ -74,11 +76,49 @@ export class AllModelsBusy extends Error {
 
 export type OrchestratedAnswer = { stream: ReadableStream<Uint8Array>; model: string }
 
+/**
+ * Groq's per-minute token budget refills within seconds, so when every model
+ * will be free again shortly, waiting beats telling the visitor "busy".
+ */
+const MAX_WAIT_FOR_CAPACITY_MS = 8_000
+
 export async function answer(
   messages: ChatMessage[],
   signal: AbortSignal,
 ): Promise<OrchestratedAnswer> {
-  const cost = estimateTokens(messages) + MAX_COMPLETION_TOKENS
+  try {
+    return await answerOnce(messages, signal)
+  } catch (err) {
+    if (!(err instanceof AllModelsBusy) || err.retryAfterSeconds * 1000 > MAX_WAIT_FOR_CAPACITY_MS) {
+      throw err
+    }
+    await sleep(err.retryAfterSeconds * 1000 + 250, signal)
+    return answerOnce(messages, signal)
+  }
+}
+
+function sleep(ms: number, signal: AbortSignal) {
+  return new Promise<void>((resolve, reject) => {
+    const timer = setTimeout(resolve, ms)
+    signal.addEventListener(
+      'abort',
+      () => {
+        clearTimeout(timer)
+        reject(signal.reason)
+      },
+      { once: true },
+    )
+  })
+}
+
+async function answerOnce(
+  messages: ChatMessage[],
+  signal: AbortSignal,
+): Promise<OrchestratedAnswer> {
+  // What Groq reserves per request is the prompt plus a small allowance, not
+  // max_completion_tokens (measured: "Requested 3175" for a 3,009-token
+  // prompt), so predicting with the full cap would rest models too early.
+  const cost = estimateTokens(messages) + EXPECTED_COMPLETION_TOKENS
   const now = Date.now()
   const candidates = AGENTS.filter((a) => isAvailable(a.model, now))
 

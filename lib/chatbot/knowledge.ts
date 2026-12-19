@@ -1,9 +1,14 @@
 import 'server-only'
 import { readdir, readFile } from 'node:fs/promises'
 import path from 'node:path'
+import { buildSiteKnowledge } from './siteKnowledge'
 
 /**
- * The chatbot's knowledge base: every `content/chatbot/*.md` file.
+ * The chatbot's knowledge, from two sources:
+ *  - WEBSITE DATA: built from data/*.ts (siteKnowledge.ts). Authoritative,
+ *    and always in step with what the pages show.
+ *  - NOTES: `content/chatbot/*.md`, for anything the site doesn't cover
+ *    (FAQs, registration details, policies).
  *
  * The whole corpus goes into the system prompt on every request. Groq has no
  * embeddings endpoint, and the corpus is a few thousand tokens, so retrieval
@@ -58,14 +63,19 @@ async function loadDocs(): Promise<Doc[]> {
   return docs
 }
 
-let cached: Promise<string> | null = null
+export type Knowledge = { site: string; notes: string }
 
-/** The knowledge base as one prompt block. Read once per server instance. */
-export function getKnowledgeContext(): Promise<string> {
-  // In development, re-read on every request so edits show up without a restart.
+let cached: Promise<Knowledge> | null = null
+
+/** Both knowledge sources as prompt blocks. Built once per server instance. */
+export function getKnowledge(): Promise<Knowledge> {
+  // In development, rebuild on every request so edits show up without a restart.
   if (!cached || process.env.NODE_ENV === 'development') {
     cached = loadDocs()
-      .then((docs) => docs.map((d) => `## ${d.title}\n\n${d.body}`).join('\n\n---\n\n'))
+      .then((docs) => ({
+        site: buildSiteKnowledge(),
+        notes: docs.map((d) => `## ${d.title}\n\n${d.body}`).join('\n\n---\n\n'),
+      }))
       .catch((err) => {
         cached = null
         throw err

@@ -84,6 +84,16 @@ export function ChatWidget() {
     if (open) inputRef.current?.focus()
   }, [open, store.activeId])
 
+  // Fullscreen covers the page: stop the page behind it from scrolling.
+  useEffect(() => {
+    if (!open || !fullscreen) return
+    const previous = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => {
+      document.body.style.overflow = previous
+    }
+  }, [open, fullscreen])
+
   const isNarrow = () => (panelRef.current?.offsetWidth ?? 0) < SIDE_BY_SIDE_MIN_WIDTH
 
   const close = useCallback(() => {
@@ -137,11 +147,11 @@ export function ChatWidget() {
 
   // --- Asking -------------------------------------------------------------
 
-  const send = async (text: string) => {
+  const send = async (text: string, base: Message[] = messages) => {
     const question = text.trim()
     if (!question || pending) return
 
-    const history = messages.filter((m) => !m.error)
+    const history = base.filter((m) => !m.error)
     const outgoing: Message[] = [...history, { role: 'user', content: question }]
     const now = Date.now()
     const sessionId = store.activeId ?? newId()
@@ -226,6 +236,24 @@ export function ChatWidget() {
     }
   }
 
+  /** Asks the last question again, replacing the failed answer. */
+  const retry = () => {
+    const lastUser = messages.findLastIndex((m) => m.role === 'user')
+    if (lastUser === -1) return
+    send(messages[lastUser].content, messages.slice(0, lastUser))
+  }
+
+  const [copiedIndex, setCopiedIndex] = useState<number | null>(null)
+  const copy = async (text: string, index: number) => {
+    try {
+      await navigator.clipboard.writeText(text)
+      setCopiedIndex(index)
+      setTimeout(() => setCopiedIndex((i) => (i === index ? null : i)), 1500)
+    } catch {
+      // Clipboard blocked (permissions, insecure context): nothing useful to do.
+    }
+  }
+
   // --- Render -------------------------------------------------------------
 
   const { rect } = layout
@@ -259,10 +287,14 @@ export function ChatWidget() {
           id={panelId}
           role="dialog"
           aria-label="Illumine assistant"
+          aria-modal={fullscreen || undefined}
           onKeyDown={(e) => {
-            if (e.key !== 'Escape') return
-            if (fullscreen) setFullscreen(false)
-            else close()
+            if (e.key === 'Escape') {
+              if (fullscreen) setFullscreen(false)
+              else close()
+            } else if (e.key === 'Tab' && fullscreen) {
+              trapFocus(e, panelRef.current)
+            }
           }}
           style={panelStyle}
           className={cn(
@@ -366,26 +398,53 @@ export function ChatWidget() {
                       </div>
                     </div>
                   ) : (
-                    messages.map((m, i) => (
-                      <div
-                        key={i}
-                        className={cn(
-                          'max-w-[85%] border px-3 py-2 break-words whitespace-pre-wrap',
-                          m.role === 'user'
-                            ? 'ml-auto border-[#6265fe]/40 bg-[#6265fe]/20'
-                            : 'border-white/10 bg-white/[0.04]',
-                          m.error && 'border-red-500/40 text-red-300',
-                        )}
-                      >
-                        {m.role === 'assistant' && !m.content && pending ? (
-                          <span className="font-mono text-xs text-white/50">Thinking…</span>
-                        ) : m.role === 'assistant' && !m.error ? (
-                          renderAnswer(m.content)
-                        ) : (
-                          m.content
-                        )}
-                      </div>
-                    ))
+                    messages.map((m, i) => {
+                      const isLast = i === messages.length - 1
+                      const streaming = pending && isLast
+                      return (
+                        <div
+                          key={i}
+                          className={cn('group/msg max-w-[85%]', m.role === 'user' && 'ml-auto')}
+                        >
+                          <div
+                            className={cn(
+                              'border px-3 py-2 break-words whitespace-pre-wrap',
+                              m.role === 'user'
+                                ? 'border-[#6265fe]/40 bg-[#6265fe]/20'
+                                : 'border-white/10 bg-white/[0.04]',
+                              m.error && 'border-red-500/40 text-red-300',
+                            )}
+                          >
+                            {m.role === 'assistant' && !m.content && streaming ? (
+                              <span className="font-mono text-xs text-white/50">Thinking…</span>
+                            ) : m.role === 'assistant' && !m.error ? (
+                              renderAnswer(m.content)
+                            ) : (
+                              m.content
+                            )}
+                          </div>
+                          {m.role === 'assistant' && !streaming && m.content && (
+                            <div className="mt-1 flex gap-3 font-mono text-[10px] tracking-wider text-white/40 uppercase">
+                              {m.error ? (
+                                isLast && (
+                                  <button type="button" onClick={retry} className="hover:text-[#BEF3DF]">
+                                    Retry
+                                  </button>
+                                )
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => copy(m.content, i)}
+                                  className="opacity-100 transition-opacity hover:text-[#BEF3DF] focus-visible:opacity-100 sm:opacity-0 sm:group-hover/msg:opacity-100"
+                                >
+                                  {copiedIndex === i ? 'Copied' : 'Copy'}
+                                </button>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      )
+                    })
                   )}
                 </div>
               </div>
@@ -451,6 +510,26 @@ export function ChatWidget() {
 }
 
 // --- Pieces -----------------------------------------------------------------
+
+/** Keeps Tab / Shift+Tab inside the panel while it is fullscreen (modal). */
+function trapFocus(e: React.KeyboardEvent, container: HTMLElement | null) {
+  if (!container) return
+  const focusable = [
+    ...container.querySelectorAll<HTMLElement>(
+      'button:not([disabled]), a[href], textarea:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])',
+    ),
+  ].filter((el) => el.offsetParent !== null)
+  if (focusable.length === 0) return
+  const first = focusable[0]
+  const last = focusable[focusable.length - 1]
+  if (e.shiftKey && document.activeElement === first) {
+    e.preventDefault()
+    last.focus()
+  } else if (!e.shiftKey && document.activeElement === last) {
+    e.preventDefault()
+    first.focus()
+  }
+}
 
 function IconButton({
   label,
