@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next'
 import { Analytics } from '@vercel/analytics/next'
 import { SpeedInsights } from '@vercel/speed-insights/next'
+import { ChatWidget } from '@/components/chat/ChatWidget'
 import { Navbar } from '@/components/hero/Navbar'
 import { SiteFooter } from '@/components/site/Footer'
 import { fontDisplay, fontMono, fontSans } from '@/lib/fonts'
@@ -57,6 +58,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <Navbar />
         <main id="main">{children}</main>
         <SiteFooter />
+        <ChatWidget />
         <Analytics />
         <SpeedInsights />
       </body>
