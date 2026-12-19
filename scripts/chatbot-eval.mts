@@ -149,23 +149,37 @@ const looksLikeRefusal = (text: string) =>
 
 const URL_BASE = process.env.CHAT_URL ?? 'http://localhost:3000'
 
-async function ask(query: string): Promise<string> {
+/** Asks one question. When every model is busy, waits out Retry-After once. */
+async function ask(query: string, retried = false): Promise<{ text: string; model: string }> {
   const res = await fetch(`${URL_BASE}/api/chat`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ messages: [{ role: 'user', content: query }] }),
   })
+  if (res.status === 429 && !retried) {
+    const wait = Number(res.headers.get('retry-after')) || 30
+    const reason = ((await res.json().catch(() => null))?.error as string) ?? 'rate limited'
+    console.log(`      (429: ${reason} Waiting ${wait}s.)`)
+    await new Promise((r) => setTimeout(r, wait * 1000))
+    return ask(query, true)
+  }
   if (!res.ok) throw new Error(`HTTP ${res.status}: ${await res.text()}`)
-  return res.text()
+  return { text: await res.text(), model: res.headers.get('x-chat-model') ?? '?' }
 }
+
+const usage: Record<string, number> = {}
 
 let failed = 0
 for (const c of CASES) {
   const problems: string[] = []
   let answer = ''
+  let model = '-'
   const start = performance.now()
   try {
-    answer = await ask(c.query)
+    const reply = await ask(c.query)
+    answer = reply.text
+    model = reply.model
+    usage[model] = (usage[model] ?? 0) + 1
   } catch (err) {
     problems.push(String(err))
   }
@@ -183,7 +197,9 @@ for (const c of CASES) {
   }
 
   if (problems.length) failed++
-  console.log(`${problems.length ? 'FAIL' : 'pass'}  ${String(ms).padStart(5)}ms  ${c.query}`)
+  console.log(
+    `${problems.length ? 'FAIL' : 'pass'}  ${String(ms).padStart(5)}ms  ${model.replace('openai/', '').padEnd(12)} ${c.query}`,
+  )
   if (problems.length) {
     console.log(`      ${problems.join('; ')}`)
     console.log(`      > ${answer.replace(/\s+/g, ' ').slice(0, 300)}`)
@@ -191,4 +207,5 @@ for (const c of CASES) {
 }
 
 console.log(`\n${CASES.length - failed}/${CASES.length} passed`)
+console.log('answered by:', usage)
 process.exitCode = failed ? 1 : 0

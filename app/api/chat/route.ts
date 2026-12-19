@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { GroqError, streamChat } from '@/lib/chatbot/groq'
+import { AllModelsBusy, answer } from '@/lib/chatbot/orchestrator'
 import { getKnowledgeContext } from '@/lib/chatbot/knowledge'
 import { buildSystemPrompt } from '@/lib/chatbot/prompt'
 import { checkRateLimit, clientKey } from '@/lib/chatbot/rate-limit'
@@ -10,7 +10,8 @@ import { checkRateLimit, clientKey } from '@/lib/chatbot/rate-limit'
  * Body: { messages: [{ role: 'user' | 'assistant', content: string }, ...] }
  * (the client keeps the conversation; the server is stateless).
  *
- * Success: 200, the answer streamed as plain text.
+ * Success: 200, the answer streamed as plain text. `X-Chat-Model` names the
+ * model that answered (see lib/chatbot/orchestrator.ts for the failover).
  * Failure: JSON { error } with 400 / 403 / 429 / 503, sent before any text.
  */
 
@@ -73,7 +74,7 @@ export async function POST(request: Request) {
 
   try {
     const knowledge = await getKnowledgeContext()
-    const stream = await streamChat(
+    const { stream, model } = await answer(
       [
         { role: 'system', content: buildSystemPrompt(knowledge) },
         ...body.messages.slice(-HISTORY_LIMIT),
@@ -85,16 +86,17 @@ export async function POST(request: Request) {
         'Content-Type': 'text/plain; charset=utf-8',
         'Cache-Control': 'no-store',
         'X-Accel-Buffering': 'no',
+        'X-Chat-Model': model,
       },
     })
   } catch (err) {
     if (request.signal.aborted) return new Response(null, { status: 499 })
-    console.error('[chat]', err)
-    if (err instanceof GroqError && err.status === 429) {
-      return error(429, 'The assistant is busy right now. Please try again in a little while.', {
-        'Retry-After': String(err.retryAfter ?? 60),
+    if (err instanceof AllModelsBusy) {
+      return error(429, 'The assistant is busy right now. Please try again in a minute.', {
+        'Retry-After': String(err.retryAfterSeconds),
       })
     }
+    console.error('[chat]', err)
     return error(503, 'The assistant is unavailable right now. Please try again later.')
   }
 }

@@ -10,8 +10,8 @@ it.
 - Every `*.md` file here (except this README) is sent to the model with every question. There's no
   search step: the whole set is small enough to send in full. Once it grows past ~15–20 files,
   add a search step to `lib/chatbot/knowledge.ts`.
-- The model is `openai/gpt-oss-120b` on Groq, falling back to `openai/gpt-oss-20b` when the first
-  is rate-limited (`lib/chatbot/groq.ts`). Needs `GROQ_API_KEY` in `.env.local` and on Vercel.
+- Two models answer: `openai/gpt-oss-120b` first, with `openai/gpt-oss-20b` taking over whenever the first
+  is rate-limited or failing (`lib/chatbot/orchestrator.ts`). Needs `GROQ_API_KEY` in `.env.local` and on Vercel.
 - The grounding rules are in `lib/chatbot/prompt.ts`.
 - Visitors are rate-limited to 6 questions a minute and 40 a day (`lib/chatbot/rate-limit.ts`). Groq's free
   plan limits are per account and shared by all visitors; check them on the
