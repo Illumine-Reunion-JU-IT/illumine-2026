@@ -1,67 +1,86 @@
-import type { Metadata, Viewport } from 'next'
-import { Analytics } from '@vercel/analytics/next'
-import { SpeedInsights } from '@vercel/speed-insights/next'
-import { ChatWidget } from '@/components/chat/ChatWidget'
-import { Navbar } from '@/components/hero/Navbar'
-import { SiteFooter } from '@/components/site/Footer'
-import { fontDisplay, fontMono, fontSans } from '@/lib/fonts'
-import { siteConfig } from '@/lib/site-config'
-import './globals.css'
+import type { Metadata } from "next";
+import { Geist, Geist_Mono } from "next/font/google";
+import Navbar from "@/components/layout/Navbar";
+import Footer from "@/components/layout/Footer";
+import Providers from "@/components/Providers";
+import { ChatWidget } from "@/components/chat/ChatWidget";
+import "./globals.css";
+
+const geistSans = Geist({
+  variable: "--font-geist-sans",
+  subsets: ["latin"],
+});
+
+const geistMono = Geist_Mono({
+  variable: "--font-geist-mono",
+  subsets: ["latin"],
+});
+
+const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://illumine-ju-it.in";
 
 export const metadata: Metadata = {
-  metadataBase: new URL(siteConfig.url),
-  title: {
-    default: `${siteConfig.name} — ${siteConfig.department}`,
-    template: `%s · ${siteConfig.name}`,
+  metadataBase: new URL(siteUrl),
+  title: "Illumine 2026",
+  description: "Official Silver Jubilee Reunion of Jadavpur University Information Technology Department.",
+  icons: {
+    icon: "/images/logos/primary-icon.svg",
+    shortcut: "/images/logos/primary-icon.svg",
+    apple: "/images/logos/primary-icon.png",
   },
-  description: siteConfig.description,
-  keywords: [
-    'Illumine 2026',
-    'Jadavpur University',
-    'Department of Information Technology',
-    'IT alumni reunion',
-    'silver jubilee',
-    '25 years',
-  ],
-  authors: [{ name: 'Department of IT, Jadavpur University' }],
+  alternates: {
+    canonical: "/",
+  },
   openGraph: {
-    type: 'website',
-    locale: 'en_IN',
-    url: siteConfig.url,
-    title: siteConfig.name,
-    description: siteConfig.description,
-    siteName: siteConfig.name,
+    title: "Illumine 2026",
+    description: "Official Silver Jubilee Reunion of Jadavpur University Information Technology Department.",
+    url: "/",
+    siteName: "Illumine 2026",
+    images: [
+      {
+        url: "/photos/Hero/hero.png",
+        width: 1440,
+        height: 714,
+        alt: "Illumine 2026 Jadavpur University IT Reunion",
+      },
+    ],
+    locale: "en_US",
+    type: "website",
   },
   twitter: {
-    card: 'summary_large_image',
-    title: siteConfig.name,
-    description: siteConfig.description,
+    card: "summary_large_image",
+    title: "Illumine 2026",
+    description: "Official Silver Jubilee Reunion of Jadavpur University Information Technology Department.",
+    images: ["/photos/Hero/hero.png"],
   },
-  robots: {
-    index: true,
-    follow: true,
-    googleBot: { index: true, follow: true, 'max-image-preview': 'large' },
-  },
-}
+};
 
-export const viewport: Viewport = {
-  themeColor: '#000000',
-  colorScheme: 'dark',
-  width: 'device-width',
-  initialScale: 1,
-}
-
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+/**
+ * STEP 1: Global Layout
+ * This RootLayout acts as the primary wrapper for all routes.
+ * It enforces a consistent flex column structure containing the global Navbar,
+ * the dynamically injected page content, and the Footer.
+ */
+export default function RootLayout({
+  children,
+}: Readonly<{
+  children: React.ReactNode;
+}>) {
   return (
-    <html lang="en" className={`${fontSans.variable} ${fontMono.variable} ${fontDisplay.variable}`}>
-      <body className="bg-deep text-ink relative min-h-dvh antialiased">
-        <Navbar />
-        <main id="main">{children}</main>
-        <SiteFooter />
-        <ChatWidget />
-        <Analytics />
-        <SpeedInsights />
+    <html
+      lang="en"
+      className={`${geistSans.variable} ${geistMono.variable} antialiased`}
+      suppressHydrationWarning
+    >
+      <body className="min-h-screen flex flex-col bg-[#070707] overflow-x-hidden">
+        <Providers>
+          <Navbar />
+          <main className="flex-grow relative">
+            {children}
+          </main>
+          <Footer />
+          <ChatWidget />
+        </Providers>
       </body>
     </html>
-  )
+  );
 }

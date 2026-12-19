@@ -1,10 +1,13 @@
 'use client'
 
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
-import { cn } from '@/lib/cn'
 import { renderAnswer } from './renderAnswer'
 
 type Message = { role: 'user' | 'assistant'; content: string; error?: boolean }
+
+/** Joins class names, skipping falsy values. */
+const cn = (...classes: Array<string | false | null | undefined>) =>
+  classes.filter(Boolean).join(' ')
 
 const STORAGE_KEY = 'illumine-chat'
 
@@ -137,8 +140,8 @@ export function ChatWidget() {
         aria-expanded={open}
         aria-controls={panelId}
         className={cn(
-          'clip-slash bg-accent text-ink hover:bg-accent-hi fixed right-4 bottom-4 z-50 inline-flex items-center gap-2',
-          'px-5 py-3 text-xs font-medium tracking-[0.18em] uppercase shadow-[0_0_24px_rgba(91,108,255,0.35)]',
+          '[clip-path:polygon(12px_0,100%_0,100%_calc(100%-12px),calc(100%-12px)_100%,0_100%,0_12px)] bg-[#6265fe] text-white hover:bg-[#7B61FF] fixed right-4 bottom-4 z-50 inline-flex items-center gap-2',
+          'px-5 py-3 text-xs font-medium tracking-[0.18em] uppercase shadow-[0_0_24px_rgba(123,97,255,0.45)]',
           'transition-colors duration-200 sm:right-6 sm:bottom-6',
         )}
       >
@@ -153,21 +156,21 @@ export function ChatWidget() {
           aria-label="Illumine assistant"
           onKeyDown={(e) => e.key === 'Escape' && close()}
           className={cn(
-            'clip-hud bg-surface/95 border-grid-strong fixed right-4 bottom-20 z-50 flex flex-col border backdrop-blur',
+            '[clip-path:polygon(10px_0,calc(100%-10px)_0,100%_10px,100%_calc(100%-10px),calc(100%-10px)_100%,10px_100%,0_calc(100%-10px),0_10px)] bg-[#0c0f1d]/95 border-[#7B61FF]/30 font-tt-lakes fixed right-4 bottom-20 z-50 flex flex-col border text-white backdrop-blur',
             'h-[min(560px,calc(100dvh-7rem))] w-[min(400px,calc(100vw-2rem))] sm:right-6 sm:bottom-24',
           )}
         >
-          <header className="border-rule flex items-center justify-between border-b px-4 py-3">
+          <header className="border-white/10 flex items-center justify-between border-b px-4 py-3">
             <div>
-              <p className="font-display text-sm tracking-[0.18em] uppercase">Ask Illumine</p>
-              <p className="text-dim font-mono text-[11px]">Reunion questions, answered</p>
+              <p className="font-mechsuit text-sm text-[#BEF3DF] tracking-[0.18em] uppercase">Ask Illumine</p>
+              <p className="text-white/50 font-mono text-[11px]">Reunion questions, answered</p>
             </div>
             <div className="flex items-center gap-1">
               {messages.length > 0 && (
                 <button
                   type="button"
                   onClick={reset}
-                  className="text-dim hover:text-ink px-2 py-1 font-mono text-[11px] tracking-wider uppercase"
+                  className="text-white/50 hover:text-white px-2 py-1 font-mono text-[11px] tracking-wider uppercase"
                 >
                   Clear
                 </button>
@@ -176,7 +179,7 @@ export function ChatWidget() {
                 type="button"
                 onClick={close}
                 aria-label="Close assistant"
-                className="text-dim hover:text-ink p-1"
+                className="text-white/50 hover:text-white p-1"
               >
                 <CloseIcon />
               </button>
@@ -191,7 +194,7 @@ export function ChatWidget() {
           >
             {messages.length === 0 ? (
               <div className="space-y-3">
-                <p className="text-muted">
+                <p className="text-white/75">
                   Hi! I can answer questions about the Illumine 2026 reunion: schedule, registration
                   and who to contact.
                 </p>
@@ -201,7 +204,7 @@ export function ChatWidget() {
                       key={s}
                       type="button"
                       onClick={() => send(s)}
-                      className="border-grid-strong text-muted hover:border-accent hover:text-ink border px-3 py-1.5 text-left text-xs transition-colors"
+                      className="border-[#7B61FF]/30 text-white/75 hover:border-[#BEF3DF] hover:text-white border px-3 py-1.5 text-left text-xs transition-colors"
                     >
                       {s}
                     </button>
@@ -215,13 +218,13 @@ export function ChatWidget() {
                   className={cn(
                     'max-w-[85%] px-3 py-2 break-words whitespace-pre-wrap',
                     m.role === 'user'
-                      ? 'bg-accent/20 border-accent/40 ml-auto border'
-                      : 'bg-surface-2 border-rule border',
+                      ? 'bg-[#6265fe]/20 border-[#6265fe]/40 ml-auto border'
+                      : 'bg-white/[0.04] border-white/10 border',
                     m.error && 'border-red-500/40 text-red-300',
                   )}
                 >
                   {m.role === 'assistant' && !m.content && pending ? (
-                    <span className="text-dim font-mono text-xs">Thinking…</span>
+                    <span className="text-white/50 font-mono text-xs">Thinking…</span>
                   ) : m.role === 'assistant' && !m.error ? (
                     renderAnswer(m.content)
                   ) : (
@@ -237,7 +240,7 @@ export function ChatWidget() {
               e.preventDefault()
               send(input)
             }}
-            className="border-rule border-t p-3"
+            className="border-white/10 border-t p-3"
           >
             <div className="flex items-end gap-2">
               <label htmlFor={`${panelId}-input`} className="sr-only">
@@ -257,13 +260,13 @@ export function ChatWidget() {
                   }
                 }}
                 placeholder="Ask about the reunion…"
-                className="bg-base border-grid-strong placeholder:text-faint focus:border-accent max-h-28 min-h-10 flex-1 resize-none border px-3 py-2 text-sm outline-none"
+                className="bg-black/60 border-[#7B61FF]/30 placeholder:text-white/35 focus:border-[#7B61FF] max-h-28 min-h-10 flex-1 resize-none border px-3 py-2 text-sm outline-none"
               />
               {pending ? (
                 <button
                   type="button"
                   onClick={() => abortRef.current?.abort()}
-                  className="clip-slash-sm border-ink/70 hover:border-accent hover:text-accent h-10 border px-4 text-xs tracking-[0.18em] uppercase"
+                  className="[clip-path:polygon(8px_0,100%_0,100%_calc(100%-8px),calc(100%-8px)_100%,0_100%,0_8px)] border-white/70 hover:border-[#BEF3DF] hover:text-[#BEF3DF] h-10 border px-4 text-xs tracking-[0.18em] uppercase"
                 >
                   Stop
                 </button>
@@ -271,13 +274,13 @@ export function ChatWidget() {
                 <button
                   type="submit"
                   disabled={!input.trim()}
-                  className="clip-slash-sm bg-accent hover:bg-accent-hi h-10 px-4 text-xs tracking-[0.18em] uppercase disabled:opacity-40"
+                  className="[clip-path:polygon(8px_0,100%_0,100%_calc(100%-8px),calc(100%-8px)_100%,0_100%,0_8px)] bg-[#6265fe] hover:bg-[#7B61FF] h-10 px-4 text-xs tracking-[0.18em] uppercase disabled:opacity-40"
                 >
                   Send
                 </button>
               )}
             </div>
-            <p className="text-faint mt-2 font-mono text-[10px] leading-snug">
+            <p className="text-white/35 mt-2 font-mono text-[10px] leading-snug">
               AI answers from the reunion notes. Confirm dates, fees and policies with the
               organising committee.
             </p>

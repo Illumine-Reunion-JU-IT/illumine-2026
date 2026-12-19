@@ -1,84 +1,73 @@
-import type { Metadata } from 'next'
-import { Suspense } from 'react'
-import { PageHeader } from '@/components/site/PageHeader'
-import { listAlumni } from '@/db/queries/alumni'
-import { auth } from '@/lib/auth'
+import { Metadata } from 'next';
+import React from 'react';
+import { getAlumni } from '@/data/alumniData';
+import AlumniHero from '@/components/alumni/AlumniHero';
+import AlumniList from '@/components/alumni/AlumniList';
+import ComingSoon from '@/components/ui/ComingSoon';
 
 export const metadata: Metadata = {
-  title: 'Alumni Directory',
-  description: 'Browse the Illumine alumni network — gated to verified members.',
+  title: 'Alumni Directory | Illumine 2026',
+  description: 'Explore and reconnect with the distinguished graduates of Jadavpur University Department of Information Technology.',
+  alternates: {
+    canonical: '/alumni',
+  },
+  openGraph: {
+    title: 'Alumni Directory | Illumine 2026',
+    description: 'Explore and reconnect with the distinguished graduates of Jadavpur University Department of Information Technology.',
+    url: '/alumni',
+    type: 'website',
+    images: [
+      {
+        url: '/photos/Hero/hero.png',
+        width: 1440,
+        height: 714,
+        alt: 'ILLUMINE 2026 Alumni Registry',
+      },
+    ],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'Alumni Directory | Illumine 2026',
+    description: 'Explore and reconnect with the distinguished graduates of Jadavpur University Department of Information Technology.',
+    images: ['/photos/Hero/hero.png'],
+  },
+};
+
+import { getServerSession } from 'next-auth';
+import { authOptions } from '@/lib/auth';
+import { supabaseAdmin } from '@/lib/supabase';
+import { AlumniProfile } from '@/types/alumni';
+
+function maskEmail(email: string) {
+  if (!email || email.toLowerCase().startsWith('no-email')) return '';
+  const [local, domain] = email.split('@');
+  if (!domain) return email;
+  return `${local.substring(0, Math.min(5, local.length))}*****@${domain}`;
+}
+
+function maskPhone(phone: string) {
+  if (!phone || phone.toLowerCase().startsWith('no-phone')) return '';
+  return `${phone.substring(0, 5)}*****`;
 }
 
 export default async function AlumniPage() {
-  const session = await auth()
-  return (
-    <>
-      <PageHeader
-        eyebrow="03 // Network"
-        title="Alumni directory"
-        description={
-          session?.user
-            ? `Welcome back, ${session.user.name ?? 'alum'}. The directory is sorted by graduating batch.`
-            : 'Verified alumni only. Sign in to view the full directory.'
-        }
-      />
-      <Suspense fallback={<DirectorySkeleton />}>
-        <Directory />
-      </Suspense>
-    </>
-  )
-}
-
-async function Directory() {
-  let rows: Awaited<ReturnType<typeof listAlumni>> = []
-  try {
-    rows = await listAlumni()
-  } catch {
-    // DB likely not configured yet — render an empty state instead of crashing.
-    rows = []
-  }
-
-  if (rows.length === 0) {
-    return (
-      <p className="text-muted mx-auto max-w-[1200px] px-6 py-16 sm:px-12">
-        The directory is being seeded. Check back shortly, or{' '}
-        <a className="text-accent hover:underline" href="/contact">
-          contact us
-        </a>{' '}
-        to request early access.
-      </p>
-    )
-  }
+  const session = await getServerSession(authOptions);
+  const isVerified = !!session?.user;
 
   return (
-    <ul className="mx-auto grid max-w-[1200px] gap-4 px-6 py-16 sm:grid-cols-2 sm:px-12 lg:grid-cols-3">
-      {rows.map((row) => (
-        <li
-          key={row.id}
-          className="bg-surface clip-hud border border-white/5 p-5 transition-colors"
-        >
-          <h3 className="font-display text-ink text-lg font-semibold">{row.name ?? 'Alum'}</h3>
-          <p className="text-accent mt-1 font-mono text-xs tracking-widest">
-            BATCH {row.batchYear ?? '—'}
-          </p>
-          {row.role || row.company ? (
-            <p className="text-muted mt-2 text-sm">
-              {[row.role, row.company].filter(Boolean).join(' · ')}
-            </p>
-          ) : null}
-          {row.location ? <p className="text-dim mt-1 text-xs">{row.location}</p> : null}
-        </li>
-      ))}
-    </ul>
-  )
-}
-
-function DirectorySkeleton() {
-  return (
-    <div className="mx-auto grid max-w-[1200px] gap-4 px-6 py-16 sm:grid-cols-2 sm:px-12 lg:grid-cols-3">
-      {Array.from({ length: 6 }).map((_, i) => (
-        <div key={i} className="bg-surface clip-hud h-32 animate-pulse border border-white/5" />
-      ))}
-    </div>
-  )
+    <main className="relative min-h-screen bg-[#070707] text-[#d9fff6] pt-28 pb-20 overflow-hidden font-tt-lakes">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 relative z-10 flex flex-col gap-6">
+        <AlumniHero />
+        {!isVerified && (
+          <div className="bg-[#BEF3DF]/10 border border-[#BEF3DF]/30 p-4 text-sm text-[#BEF3DF] tracking-wider uppercase mb-6 flex items-center justify-between">
+            <span>Viewing as External Visitor. Contact details are masked.</span>
+            <a href="/login" className="bg-[#BEF3DF] text-black px-4 py-2 font-bold hover:bg-white transition-colors">
+              Verify Access
+            </a>
+          </div>
+        )}
+        <AlumniList />
+      </div>
+    </main>
+  );
 }

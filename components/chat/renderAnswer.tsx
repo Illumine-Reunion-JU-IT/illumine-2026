@@ -26,7 +26,7 @@ export function renderAnswer(text: string): ReactNode[] {
           href={href}
           target="_blank"
           rel="noopener noreferrer"
-          className="text-accent-hi hover:text-ink underline underline-offset-2"
+          className="text-[#BEF3DF] hover:text-white underline underline-offset-2"
         >
           {linkText ?? bareUrl}
         </a>,

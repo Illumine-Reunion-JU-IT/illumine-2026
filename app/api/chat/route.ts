@@ -1,4 +1,3 @@
-import { z } from 'zod'
 import { AllModelsBusy, answer } from '@/lib/chatbot/orchestrator'
 import { getKnowledgeContext } from '@/lib/chatbot/knowledge'
 import { buildSystemPrompt } from '@/lib/chatbot/prompt'
@@ -20,18 +19,24 @@ export const maxDuration = 60
 /** Turns sent to the model, counting the new question. Older ones are dropped. */
 const HISTORY_LIMIT = 6
 
-const BodySchema = z.object({
-  messages: z
-    .array(
-      z.object({
-        role: z.enum(['user', 'assistant']),
-        content: z.string().trim().min(1).max(4000),
-      }),
-    )
-    .min(1)
-    .max(50)
-    .refine((m) => m[m.length - 1].role === 'user', 'Last message must be from the user'),
-})
+type ChatTurn = { role: 'user' | 'assistant'; content: string }
+
+/** Validates the request body; returns the cleaned turns, or null if invalid. */
+function parseMessages(body: unknown): ChatTurn[] | null {
+  const raw = (body as { messages?: unknown } | null)?.messages
+  if (!Array.isArray(raw) || raw.length < 1 || raw.length > 50) return null
+  const turns: ChatTurn[] = []
+  for (const m of raw) {
+    const role = (m as { role?: unknown })?.role
+    const content = (m as { content?: unknown })?.content
+    if (role !== 'user' && role !== 'assistant') return null
+    if (typeof content !== 'string') return null
+    const trimmed = content.trim()
+    if (!trimmed || trimmed.length > 4000) return null
+    turns.push({ role, content: trimmed })
+  }
+  return turns[turns.length - 1].role === 'user' ? turns : null
+}
 
 const MAX_QUESTION_CHARS = 500
 
@@ -53,14 +58,10 @@ function isSameOrigin(request: Request): boolean {
 export async function POST(request: Request) {
   if (!isSameOrigin(request)) return error(403, 'Forbidden')
 
-  let body: z.infer<typeof BodySchema>
-  try {
-    body = BodySchema.parse(await request.json())
-  } catch {
-    return error(400, 'Invalid request')
-  }
+  const messages = parseMessages(await request.json().catch(() => null))
+  if (!messages) return error(400, 'Invalid request')
 
-  const question = body.messages[body.messages.length - 1].content
+  const question = messages[messages.length - 1].content
   if (question.length > MAX_QUESTION_CHARS) {
     return error(400, `Please keep questions under ${MAX_QUESTION_CHARS} characters.`)
   }
@@ -77,7 +78,7 @@ export async function POST(request: Request) {
     const { stream, model } = await answer(
       [
         { role: 'system', content: buildSystemPrompt(knowledge) },
-        ...body.messages.slice(-HISTORY_LIMIT),
+        ...messages.slice(-HISTORY_LIMIT),
       ],
       request.signal,
     )

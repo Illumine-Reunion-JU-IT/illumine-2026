@@ -1,46 +1,61 @@
-import { DrizzleAdapter } from '@auth/drizzle-adapter'
-import NextAuth from 'next-auth'
-import GitHub from 'next-auth/providers/github'
-import Google from 'next-auth/providers/google'
-import Resend from 'next-auth/providers/resend'
-import { db } from '@/db/client'
-import { accounts, sessions, users, verificationTokens } from '@/db/schema'
+import { NextAuthOptions } from "next-auth";
+import CredentialsProvider from "next-auth/providers/credentials";
+import { supabaseAdmin } from "@/lib/supabase";
 
-export const { handlers, signIn, signOut, auth } = NextAuth({
-  adapter: DrizzleAdapter(db, {
-    usersTable: users,
-    accountsTable: accounts,
-    sessionsTable: sessions,
-    verificationTokensTable: verificationTokens,
-  }),
-  session: { strategy: 'jwt' },
-  pages: {
-    signIn: '/login',
-  },
+export const authOptions: NextAuthOptions = {
   providers: [
-    Google({
-      clientId: process.env.AUTH_GOOGLE_ID,
-      clientSecret: process.env.AUTH_GOOGLE_SECRET,
-    }),
-    GitHub({
-      clientId: process.env.AUTH_GITHUB_ID,
-      clientSecret: process.env.AUTH_GITHUB_SECRET,
-    }),
-    Resend({
-      apiKey: process.env.AUTH_RESEND_KEY,
-      from: process.env.AUTH_EMAIL_FROM,
-    }),
+    CredentialsProvider({
+      name: "Credentials",
+      credentials: {
+        email: { label: "Email", type: "email", placeholder: "you@example.com" },
+        phone: { label: "Phone", type: "text", placeholder: "9876543210" }
+      },
+      async authorize(credentials) {
+        if (!credentials?.email || !credentials?.phone) {
+          throw new Error("Please enter both email and phone number.");
+        }
+
+        const { data: user, error } = await supabaseAdmin
+          .from('users')
+          .select('*')
+          .eq('email', credentials.email)
+          .eq('phone', credentials.phone)
+          .single();
+
+        if (error || !user) {
+          throw new Error("No user found with the provided email and phone number. Access denied.");
+        }
+
+        return {
+          id: user.id,
+          name: user.name,
+          email: user.email,
+          role: user.role,
+        };
+      }
+    })
   ],
   callbacks: {
     async jwt({ token, user }) {
-      if (user?.id) token.userId = user.id
-      return token
+      if (user) {
+        token.role = (user as any).role;
+        token.id = user.id;
+      }
+      return token;
     },
     async session({ session, token }) {
-      if (token.userId && session.user) {
-        session.user.id = token.userId as string
+      if (token) {
+        (session.user as any).role = token.role;
+        (session.user as any).id = token.id;
       }
-      return session
-    },
+      return session;
+    }
   },
-})
+  session: {
+    strategy: "jwt",
+  },
+  pages: {
+    signIn: '/login',
+  },
+  secret: process.env.NEXTAUTH_SECRET,
+};

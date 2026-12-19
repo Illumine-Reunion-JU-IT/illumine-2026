@@ -48,8 +48,10 @@ function sweep(now: number) {
   }
 }
 
-/** Client IP as Vercel (or another proxy) reports it. */
+/** Client IP as Netlify (or another proxy) reports it. */
 export function clientKey(headers: Headers): string {
+  const netlify = headers.get('x-nf-client-connection-ip')
+  if (netlify) return netlify
   const forwarded = headers.get('x-forwarded-for')?.split(',')[0]?.trim()
   return forwarded || headers.get('x-real-ip') || 'unknown'
 }

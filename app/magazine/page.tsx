@@ -1,66 +1,48 @@
-import type { Metadata } from 'next'
-import { PageHeader } from '@/components/site/PageHeader'
-import { cn } from '@/lib/cn'
+import { Metadata } from 'next';
+import React from 'react';
+import { getMagazineIssues } from '@/data/magazineData';
+import MagazineHero from '@/components/magazine/MagazineHero';
+import MagazineList from '@/components/magazine/MagazineList';
+import ComingSoon from '@/components/ui/ComingSoon';
 
 export const metadata: Metadata = {
-  title: 'Magazine',
-  description: 'Stories, essays, and memories from twenty-five years of IT @ JU.',
-}
-
-const placeholders = [
-  { eyebrow: 'Vol. 25 · 2026', title: 'The Silver Jubilee Issue', body: 'A retrospective.' },
-  {
-    eyebrow: 'Essay',
-    title: 'Lab 4B — late nights, first commits',
-    body: 'A first-batch alum remembers.',
+  title: 'Magazine Archives | Illumine 2026',
+  description: 'Browse and download technical newsletters, reunion magazines, and editorial issues published by the JU IT Department.',
+  alternates: {
+    canonical: '/magazine',
   },
-  {
-    eyebrow: 'Photo essay',
-    title: 'Then and now',
-    body: 'Campus, side by side, across two decades.',
+  openGraph: {
+    title: 'Magazine Archives | Illumine 2026',
+    description: 'Browse and download technical newsletters, reunion magazines, and editorial issues published by the JU IT Department.',
+    url: '/magazine',
+    type: 'website',
+    images: [
+      {
+        url: '/photos/Hero/hero.png',
+        width: 1440,
+        height: 714,
+        alt: 'ILLUMINE 2026 Magazine Collection',
+      },
+    ],
   },
-  {
-    eyebrow: 'Interview',
-    title: 'Building startups from the dorm',
-    body: 'Three founders on what the IT program gave them.',
+  twitter: {
+    card: 'summary_large_image',
+    title: 'Magazine Archives | Illumine 2026',
+    description: 'Browse and download technical newsletters, reunion magazines, and editorial issues published by the JU IT Department.',
+    images: ['/photos/Hero/hero.png'],
   },
-  {
-    eyebrow: 'Profile',
-    title: 'From canteen tea to tech leadership',
-    body: 'A faculty member traces the arc.',
-  },
-  {
-    eyebrow: 'Open call',
-    title: 'Submit your story',
-    body: 'We’re collecting alumni essays for the print edition.',
-  },
-]
+};
 
 export default function MagazinePage() {
+  const issues = getMagazineIssues();
+
   return (
-    <>
-      <PageHeader
-        eyebrow="02 // Magazine"
-        title="Twenty-five issues, one homecoming"
-        description="A growing collection of essays, photo stories, and interviews from the Illumine community."
-      />
-      <ul className="mx-auto grid max-w-[1200px] gap-6 px-6 py-16 sm:grid-cols-2 sm:px-12 lg:grid-cols-3">
-        {placeholders.map((p, i) => (
-          <li
-            key={i}
-            className={cn(
-              'group bg-surface relative overflow-hidden border border-white/5 p-6 transition-colors',
-              'clip-hud hover:border-accent/40',
-            )}
-          >
-            <p className="text-accent mb-3 font-mono text-[11px] tracking-[0.3em] uppercase">
-              {p.eyebrow}
-            </p>
-            <h2 className="font-display text-ink text-xl leading-snug font-semibold">{p.title}</h2>
-            <p className="text-muted mt-3 text-sm leading-relaxed">{p.body}</p>
-          </li>
-        ))}
-      </ul>
-    </>
-  )
+    // <main className="relative min-h-screen bg-[#070707] text-[#d9fff6] pt-28 pb-20 overflow-hidden font-tt-lakes">
+    //   <div className="max-w-7xl mx-auto px-4 sm:px-6 relative z-10 flex flex-col gap-6">
+    //     <MagazineHero />
+    //     <MagazineList issues={issues} />
+    //   </div>
+    // </main>
+    <ComingSoon></ComingSoon>
+  );
 }
