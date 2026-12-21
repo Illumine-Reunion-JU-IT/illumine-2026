@@ -11,6 +11,11 @@ const NON_CANONICAL_HOSTS = [
 ];
 
 const nextConfig: NextConfig = {
+  // The chatbot reads its knowledge base from disk at runtime; make sure the
+  // markdown ships with the server function.
+  outputFileTracingIncludes: {
+    "/api/chat": ["./content/chatbot/**/*.md"],
+  },
   async redirects() {
     return NON_CANONICAL_HOSTS.map((host) => ({
       // Match every path on the non-canonical host.
